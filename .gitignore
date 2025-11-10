@@ -1,0 +1,22 @@
+# Directorios de dependencias
+node_modules/
+
+# Archivos de log
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Archivos de entorno (si los usas, son sensibles)
+.env
+.env.local
+.env.development.local
+.env.production.local
+
+# Build artifacts (para el backend)
+/dist
+/build
+
+# Directorios de dependencias en subproyectos (CRÍTICO)
+# Ignora las carpetas node_modules dentro de cualquier subdirectorio
+**/node_modules
