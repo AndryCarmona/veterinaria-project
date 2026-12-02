@@ -1,14 +1,29 @@
 {
+  "id": "./",
   "short_name": "Huellitas",
   "name": "Huellitas | Panel de recepción",
+  "description": "Gestiona mascotas, clientes, citas y seguimientos en recepción.",
+  "lang": "es-MX",
   "icons": [
     {
-      "src": "huellitas.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "logo192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "logo512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "logo-maskable512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "start_url": ".",
+  "scope": "./",
   "display": "standalone",
   "theme_color": "#17584B",
   "background_color": "#F6F7F4"

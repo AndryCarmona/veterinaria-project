@@ -1,6 +1,6 @@
 # Huellitas
 
-Panel de recepción para administrar mascotas, propietarios y citas. Usa React, Create React App y React Router.
+Panel de recepción para administrar mascotas, propietarios, citas y seguimientos. Usa React, Create React App y React Router.
 
 ## Ejecutar en desarrollo
 
@@ -22,6 +22,16 @@ npm run build
 ```
 
 La compilación genera el sitio estático en `build`.
+
+## Instalar y usar sin conexión
+
+Abre una compilación de producción desde una URL HTTPS o desde `localhost`. En Chrome o Edge, usa la opción **Instalar Huellitas** del navegador. En Safari para iPhone o iPad, abre **Compartir → Agregar a pantalla de inicio**.
+
+Para probar la instalación local, ejecuta `npm run build` y luego `npx serve -s build`.
+
+Abre la aplicación con conexión la primera vez para que el navegador guarde sus archivos. Después puedes abrir Inicio, Mascotas, Clientes y Citas, y guardar cambios locales sin conexión. La opción de instalación y el modo sin conexión se habilitan en la compilación de producción. [Documentación de Create React App sobre PWA](https://create-react-app.dev/docs/making-a-progressive-web-app/)
+
+Los datos siguen guardándose en el navegador y no se sincronizan entre dispositivos. Si hay una actualización lista, cierra las ventanas y pestañas de Huellitas y vuelve a abrirla para usar la nueva versión.
 
 ## Configurar Vercel
 
