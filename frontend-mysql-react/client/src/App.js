@@ -12,6 +12,7 @@ import { ClinicaProvider, useClinica } from './services/ClinicaContext';
 import { fechaLocal, fechaVisible } from './services/veterinariaService';
 import './App.css';
 
+const marca = 'Huellitas';
 const secciones = [
   { ruta: '/', nombre: 'Inicio', icono: House },
   { ruta: '/mascotas', nombre: 'Mascotas', icono: PawPrint },
@@ -27,7 +28,7 @@ function Panel() {
   const seccion = secciones.find(({ ruta }) => ruta === '/' ? pathname === '/' : pathname === ruta || pathname.startsWith(`${ruta}/`));
 
   useEffect(() => {
-    document.title = `${seccion?.nombre || 'Página no encontrada'} | Veterinaria`;
+    document.title = `${seccion?.nombre || 'Página no encontrada'} | ${marca}`;
     if (rutaAnterior.current !== pathname) {
       rutaAnterior.current = pathname;
       window.scrollTo(0, 0);
@@ -41,7 +42,7 @@ function Panel() {
       <aside className="lateral">
         <NavLink to="/" className="marca">
           <span className="marca-icono"><PawPrint size={22} aria-hidden="true" /></span>
-          <span><strong>Veterinaria</strong><small>Panel de recepción</small></span>
+          <span><strong>{marca}</strong><small>Panel de recepción</small></span>
         </NavLink>
         <nav aria-label="Navegación principal">
           {secciones.map(({ ruta, nombre, icono: Icono }) => (
@@ -51,11 +52,11 @@ function Panel() {
             </NavLink>
           ))}
         </nav>
-        <div className="local"><span aria-hidden="true" />Datos en este navegador</div>
       </aside>
 
       <div className="area">
         <div className="barra">
+          <span className="marca-movil">{marca}</span>
           <span className="ruta"><span>Recepción</span><ChevronRight size={14} aria-hidden="true" /><strong>{seccion?.nombre || 'Página no encontrada'}</strong></span>
           <span className="fecha-barra"><CalendarDays size={16} aria-hidden="true" />{fechaVisible(fechaLocal(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         </div>

@@ -1,4 +1,4 @@
-# Veterinaria
+# Huellitas
 
 Panel de recepción para administrar mascotas, propietarios y citas. Usa React, Create React App y React Router.
 
