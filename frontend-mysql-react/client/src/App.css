@@ -165,8 +165,10 @@
   font-size: .75rem;
   font-weight: 700;
 }
-.estado.atendida { background: var(--azul-claro); color: var(--azul); }
-.estado.cancelada { background: var(--peligro-claro); color: var(--peligro); }
+.estado.atendida, .estado.completado { background: var(--azul-claro); color: var(--azul); }
+.estado.cancelada, .estado.vencido { background: var(--peligro-claro); color: var(--peligro); }
+.estado.hoy, .estado.pendiente { background: var(--terracota-claro); color: var(--peligro); }
+.panel-seguimiento { margin-bottom: var(--espacio-6); }
 .accesos { padding-bottom: var(--espacio-3); }
 .acceso {
   display: grid;

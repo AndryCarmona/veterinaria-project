@@ -10,20 +10,51 @@ const especies = [
 export const getEspecies = () => especies;
 export const getMascotas = (datos) => datos.mascotas;
 export const getClientes = (datos) => datos.clientes;
+export const getSeguimientos = (datos) => datos.seguimientos ?? [];
 
 export function fechaLocal(fecha = new Date()) {
   const mes = String(fecha.getMonth() + 1).padStart(2, '0');
   const dia = String(fecha.getDate()).padStart(2, '0');
-  return `${fecha.getFullYear()}-${mes}-${dia}`;
+  const anio = String(fecha.getFullYear()).padStart(4, '0');
+  return `${anio}-${mes}-${dia}`;
 }
 
 export function fechaVisible(fecha, opciones = { day: 'numeric', month: 'short', year: 'numeric' }) {
+  return new Intl.DateTimeFormat('es-MX', opciones).format(fechaDesdeTexto(fecha));
+}
+
+function fechaDesdeTexto(fecha) {
   const [anio, mes, dia] = fecha.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-MX', opciones).format(new Date(anio, mes - 1, dia));
+  const resultado = new Date(0);
+  resultado.setHours(12, 0, 0, 0);
+  resultado.setFullYear(anio, mes - 1, dia);
+  return resultado;
 }
 
 export function ordenarCitas(citas) {
   return [...citas].sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`));
+}
+
+export function estadoSeguimiento(datos, seguimiento) {
+  const cita = datos.citas.find(({ id_cita, mascota_id }) =>
+    id_cita === seguimiento.cita_id && mascota_id === seguimiento.mascota_id);
+  if (cita?.estado === 'Programada') return 'Agendado';
+  if (cita?.estado === 'Atendida') return 'Completado';
+  return 'Pendiente';
+}
+
+export function seguimientosParaInicio(datos, ahora = new Date()) {
+  const hoy = fechaLocal(ahora);
+  const limite = fechaDesdeTexto(hoy);
+  limite.setDate(limite.getDate() + 7);
+  const hasta = fechaLocal(limite);
+  return getSeguimientos(datos)
+    .filter((seguimiento) => seguimiento.fecha <= hasta && estadoSeguimiento(datos, seguimiento) === 'Pendiente')
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((seguimiento) => ({
+      ...seguimiento,
+      aviso: seguimiento.fecha < hoy ? 'Vencido' : seguimiento.fecha === hoy ? 'Hoy' : 'Próximo',
+    }));
 }
 
 export function coincideBusqueda(consulta, ...valores) {
@@ -35,6 +66,7 @@ function ejemplos() {
   const ahora = new Date();
   const dia = (avance) => fechaLocal(new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + avance));
   return {
+    seguimientos: [],
     clientes: [
       { id_cliente: 'cliente-ana', nombre: 'Ana García', telefono: '55 1234 0182', correo: 'ana@example.com' },
       { id_cliente: 'cliente-carlos', nombre: 'Carlos Mendoza', telefono: '55 1234 0246', correo: 'carlos@example.com' },
@@ -71,10 +103,10 @@ export function leerDatos() {
     valor = window.localStorage.getItem(STORAGE_KEY);
     if (valor !== null) {
       const datos = JSON.parse(valor);
-      if (![datos?.clientes, datos?.mascotas, datos?.citas].every(Array.isArray)) {
+      if (![datos?.clientes, datos?.mascotas, datos?.citas, datos?.seguimientos ?? []].every(Array.isArray)) {
         throw new Error('Formato inválido');
       }
-      return datos;
+      return { ...datos, seguimientos: getSeguimientos(datos) };
     }
   } catch {
     throw new Error('No se pudieron leer los datos de este navegador. Revisa el acceso al almacenamiento y vuelve a cargar la página.');
@@ -146,6 +178,9 @@ export const createMascota = (datos, valores) => guardarMascota(datos, valores);
 export const updateMascota = (datos, id, valores) => guardarMascota(datos, valores, id);
 
 export function deleteMascota(datos, id) {
+  if (getSeguimientos(datos).some(({ mascota_id }) => mascota_id === id)) {
+    throw new Error('Esta mascota tiene seguimientos vinculados. Su ficha se conserva como parte del historial de seguimiento.');
+  }
   if (datos.citas.some((cita) => cita.mascota_id === id)) {
     throw new Error('Esta mascota tiene citas vinculadas. Su ficha se conserva como parte del historial de la agenda.');
   }
@@ -165,12 +200,40 @@ export function guardarCliente(datos, valores, id) {
   return guardarRegistro(datos, 'clientes', 'id_cliente', { nombre, telefono, correo }, id);
 }
 
-export function guardarCita(datos, valores, id) {
+export function guardarSeguimiento(datos, mascota_id, valores, id) {
+  const { fecha } = valores;
+  const motivo = valores.motivo.trim();
+  const seguimientos = getSeguimientos(datos);
+  const actual = seguimientos.find(({ id_seguimiento, mascota_id: mascota }) =>
+    id_seguimiento === id && mascota === mascota_id);
+  if (!datos.mascotas.some(({ id_mascota }) => id_mascota === mascota_id) || (id && !actual)) {
+    throw new Error('La ficha o el seguimiento ya no está disponible.');
+  }
+
+  const errores = {};
+  if (!motivo) errores.motivo = 'Escribe el motivo del seguimiento.';
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(fecha) || fechaLocal(fechaDesdeTexto(fecha)) !== fecha) {
+    errores.fecha = 'Selecciona una fecha válida para el próximo control.';
+  }
+  validar(errores);
+  return guardarRegistro({ ...datos, seguimientos }, 'seguimientos', 'id_seguimiento',
+    { mascota_id, fecha, motivo, cita_id: actual?.cita_id ?? null }, id);
+}
+
+export function guardarCita(datos, valores, id, seguimientoId) {
   const { mascota_id, fecha, hora } = valores;
   const motivo = valores.motivo.trim();
-  const estado = id ? datos.citas.find((cita) => cita.id_cita === id)?.estado : 'Programada';
+  const citaActual = id && datos.citas.find((cita) => cita.id_cita === id);
+  const estado = id ? citaActual?.estado : 'Programada';
+  const seguimientos = getSeguimientos(datos);
+  const seguimiento = seguimientoId && seguimientos.find(({ id_seguimiento }) => id_seguimiento === seguimientoId);
+  if (seguimientoId && (id || !seguimiento || estadoSeguimiento(datos, seguimiento) !== 'Pendiente')) {
+    throw new Error('Este seguimiento ya no está pendiente. Consulta su estado en la ficha de la mascota.');
+  }
+
   const errores = {};
   if (!datos.mascotas.some((mascota) => mascota.id_mascota === mascota_id)) errores.mascota_id = 'Selecciona una mascota.';
+  if (seguimiento && seguimiento.mascota_id !== mascota_id) errores.mascota_id = 'Selecciona la mascota de este seguimiento.';
   if (!fecha) errores.fecha = 'Selecciona una fecha.';
   if (!hora) errores.hora = 'Selecciona una hora.';
   if (fecha && hora && estado === 'Programada' && datos.citas.some((cita) =>
@@ -181,7 +244,15 @@ export function guardarCita(datos, valores, id) {
   }
   if (!motivo) errores.motivo = 'Escribe el motivo de la cita.';
   validar(errores);
-  return guardarRegistro(datos, 'citas', 'id_cita', { mascota_id, fecha, hora, motivo, estado }, id);
+  const resultado = guardarRegistro(datos, 'citas', 'id_cita', { mascota_id, fecha, hora, motivo, estado }, id);
+  if (seguimiento) {
+    resultado.datos.seguimientos = seguimientos.map((registro) => registro.id_seguimiento === seguimientoId
+      ? { ...registro, cita_id: resultado.id } : registro);
+  } else if (citaActual && citaActual.mascota_id !== mascota_id && seguimientos.length) {
+    resultado.datos.seguimientos = seguimientos.map((registro) => registro.cita_id === id
+      ? { ...registro, cita_id: null } : registro);
+  }
+  return resultado;
 }
 
 export function cambiarEstadoCita(datos, id, estado) {
