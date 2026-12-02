@@ -1,20 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Check, Pencil, Plus, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Accion, Campo, Dialogo, Encabezado, ErrorIntegrado, Estado, Tabla, useFormulario, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
-import { cambiarEstadoCita, ESTADOS, fechaLocal, fechaVisible, guardarCita, ordenarCitas } from '../services/veterinariaService';
+import { cambiarEstadoCita, ESTADOS, fechaLocal, fechaVisible, getSeguimientos, guardarCita, ordenarCitas } from '../services/veterinariaService';
 
 export default function Citas() {
   const { datos, cambiar } = useClinica();
   const [parametros, setParametros] = useSearchParams();
   const [confirmar, setConfirmar] = useState(null);
   const [problema, setProblema] = useState('');
+  const [atendidaRecienteId, setAtendidaRecienteId] = useState(null);
+  const registroSeguimiento = useRef(null);
   const fecha = parametros.get('fecha') || '';
   const estado = parametros.get('estado') || '';
   const nueva = parametros.get('accion') === 'agendar';
   const editada = datos.citas.find(({ id_cita }) => id_cita === parametros.get('editar'));
+  const seguimientoId = nueva && !editada ? parametros.get('seguimiento') : null;
   const filas = ordenarCitas(datos.citas.filter((cita) => (!fecha || cita.fecha === fecha) && (!estado || cita.estado === estado)));
+  const atendidaReciente = datos.citas.find(({ id_cita }) => id_cita === atendidaRecienteId);
+
+  useEffect(() => {
+    if (atendidaRecienteId) registroSeguimiento.current?.focus();
+  }, [atendidaRecienteId]);
 
   function actualizar(cambios, reemplazar = false) {
     const siguientes = new URLSearchParams(parametros);
@@ -31,6 +39,7 @@ export default function Citas() {
       cambiar((actual) => cambiarEstadoCita(actual, cita.id_cita, siguiente),
         siguiente === 'Atendida' ? 'Cita marcada como atendida.' : 'Cita cancelada.');
       setConfirmar(null);
+      setAtendidaRecienteId(siguiente === 'Atendida' ? cita.id_cita : null);
     } catch (error) {
       setProblema(error.message);
     }
@@ -58,19 +67,25 @@ export default function Citas() {
             <Accion variante="atender" icono={Check} onClick={() => actualizarEstado(cita, 'Atendida')} aria-label={`Marcar como atendida: ${cita.motivo}`}>Atender</Accion>
             <Accion variante="cancelar" icono={X} onClick={() => { setProblema(''); setConfirmar(cita); }} aria-label={`Cancelar cita de ${cita.motivo}`}>Cancelar</Accion>
           </>}
+          {cita.estado === 'Atendida' && (
+            <RegistrarSeguimiento cita={cita} ref={atendidaReciente?.id_cita === cita.id_cita ? registroSeguimiento : null} />
+          )}
         </div>
       ),
     },
   ];
 
   function cerrarFormulario() {
-    actualizar({ accion: '', editar: '', mascota: '' }, true);
+    actualizar({ accion: '', editar: '', mascota: '', seguimiento: '' }, true);
   }
 
   return (
     <>
       <Encabezado titulo="Citas" descripcion="Organiza las consultas y actualiza su estado desde la agenda." accion={agendar} />
       {!confirmar && <ErrorIntegrado mensaje={problema} />}
+      {atendidaReciente && !filas.some(({ id_cita }) => id_cita === atendidaReciente.id_cita) && (
+        <div className="panel-seguimiento"><RegistrarSeguimiento cita={atendidaReciente} ref={registroSeguimiento} /></div>
+      )}
       <section className="superficie" aria-label="Agenda de citas">
         <div className="filtros">
           <Campo nombre="filtro-fecha" etiqueta="Fecha" type="date" value={fecha} onChange={(evento) => actualizar({ fecha: evento.target.value }, true)} />
@@ -84,7 +99,7 @@ export default function Citas() {
           : <Vacio icono={CalendarDays} titulo="No hay citas para mostrar" accion={fecha || estado
             ? <Accion variante="secundaria" onClick={() => actualizar({ fecha: '', estado: '' }, true)}>Ver todas las citas</Accion> : agendar} />}
       </section>
-      {(nueva || editada) && <FormularioCita key={editada?.id_cita || 'nueva'} cita={editada} mascota={parametros.get('mascota')} fecha={fecha} cerrar={cerrarFormulario} />}
+      {(nueva || editada) && <FormularioCita key={editada?.id_cita || seguimientoId || 'nueva'} cita={editada} mascota={parametros.get('mascota')} fecha={fecha} seguimientoId={seguimientoId} cerrar={cerrarFormulario} />}
       {confirmar && (
         <Dialogo titulo="¿Cancelar esta cita?" cerrar={() => setConfirmar(null)}>
           <p>{confirmar.motivo} · {fechaVisible(confirmar.fecha)} a las {confirmar.hora}.</p>
@@ -100,16 +115,40 @@ export default function Citas() {
   );
 }
 
-function FormularioCita({ cita, mascota, fecha, cerrar }) {
+function RegistrarSeguimiento({ cita, ref }) {
+  return (
+    <Accion ref={ref} variante="secundaria" icono={Plus} to={`/mascotas/${cita.mascota_id}?accion=seguimiento`}>
+      Registrar seguimiento
+    </Accion>
+  );
+}
+
+function FormularioCita({ cita, mascota, fecha, seguimientoId, cerrar }) {
   const { datos, cambiar } = useClinica();
-  const inicial = { mascota_id: mascota || '', fecha: fecha || fechaLocal(), hora: '', motivo: '' };
+  const seguimiento = getSeguimientos(datos).find(({ id_seguimiento }) => id_seguimiento === seguimientoId);
+  const hoy = fechaLocal();
+  const inicial = {
+    mascota_id: seguimiento?.mascota_id || mascota || '',
+    fecha: seguimiento ? (seguimiento.fecha < hoy ? hoy : seguimiento.fecha) : fecha || hoy,
+    hora: '',
+    motivo: seguimiento?.motivo || '',
+  };
   const { campo, enviar, problema } = useFormulario(cita || inicial, (valores) => {
-    cambiar((actual) => guardarCita(actual, valores, cita?.id_cita), cita ? 'Cambios de la cita guardados.' : 'Cita agendada.');
+    cambiar((actual) => guardarCita(actual, valores, cita?.id_cita, seguimientoId), cita ? 'Cambios de la cita guardados.' : 'Cita agendada.');
     cerrar();
   });
 
+  if (seguimientoId && !seguimiento) {
+    return (
+      <Dialogo titulo="Agendar seguimiento" cerrar={cerrar}>
+        <ErrorIntegrado mensaje="Este seguimiento ya no está disponible." />
+        <div className="acciones-formulario"><Accion variante="secundaria" onClick={cerrar}>Cerrar</Accion></div>
+      </Dialogo>
+    );
+  }
+
   return (
-    <Dialogo titulo={cita ? 'Editar cita' : 'Agendar cita'} cerrar={cerrar}>
+    <Dialogo titulo={cita ? 'Editar cita' : seguimiento ? 'Agendar seguimiento' : 'Agendar cita'} cerrar={cerrar}>
       {datos.mascotas.length ? (
         <form onSubmit={enviar} noValidate className="formulario-modal">
           <ErrorIntegrado mensaje={problema} />

@@ -1,8 +1,8 @@
-import { ArrowDownRight, ArrowRight, CalendarDays, Clock3, PawPrint, UsersRound } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, CalendarDays, ClipboardList, Clock3, PawPrint, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Encabezado, Estado, Vacio } from './Interfaz';
+import { Accion, Encabezado, Estado, Tabla, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
-import { fechaLocal, fechaVisible, ordenarCitas } from '../services/veterinariaService';
+import { fechaLocal, fechaVisible, ordenarCitas, seguimientosParaInicio } from '../services/veterinariaService';
 
 export default function Inicio() {
   const { datos } = useClinica();
@@ -12,6 +12,26 @@ export default function Inicio() {
   const programadas = datos.citas.filter((cita) => cita.estado === 'Programada');
   const proximas = ordenarCitas(programadas.filter((cita) => cita.fecha > hoy
     || (cita.fecha === hoy && cita.hora >= horaActual))).slice(0, 5);
+  const seguimientos = seguimientosParaInicio(datos, ahora);
+  const columnasSeguimiento = [
+    {
+      etiqueta: 'Mascota',
+      mostrar: ({ mascota_id }) => (
+        <Link className="enlace" to={`/mascotas/${mascota_id}`}>{datos.mascotas.find(({ id_mascota }) => id_mascota === mascota_id)?.nombre}</Link>
+      ),
+    },
+    { etiqueta: 'Motivo', mostrar: ({ motivo }) => motivo },
+    { etiqueta: 'Fecha objetivo', mostrar: ({ fecha }) => fechaVisible(fecha) },
+    { etiqueta: 'Aviso', mostrar: ({ aviso }) => <Estado valor={aviso} /> },
+    {
+      etiqueta: 'Acciones',
+      mostrar: ({ id_seguimiento }) => (
+        <div className="acciones-tabla">
+          <Accion variante="secundaria" icono={CalendarDays} to={`/citas?accion=agendar&seguimiento=${id_seguimiento}`}>Agendar seguimiento</Accion>
+        </div>
+      ),
+    },
+  ];
   const indicadores = [
     { titulo: 'Mascotas registradas', cantidad: datos.mascotas.length, icono: PawPrint, ruta: '/mascotas', enlace: 'Ver mascotas', color: 'verde' },
     { titulo: 'Clientes registrados', cantidad: datos.clientes.length, icono: UsersRound, ruta: '/clientes', enlace: 'Ver clientes', color: 'azul' },
@@ -32,6 +52,16 @@ export default function Inicio() {
             <strong>{cantidad}</strong>
           </article>
         ))}
+      </section>
+
+      <section className="superficie panel-seguimiento" aria-labelledby="titulo-avisos">
+        <div className="cabecera-panel">
+          <div><h2 id="titulo-avisos">Avisos de seguimiento</h2><p>Controles pendientes vencidos, de hoy y de los próximos siete días.</p></div>
+        </div>
+        {seguimientos.length ? (
+          <Tabla titulo="Avisos de seguimiento" columnas={columnasSeguimiento}
+            filas={seguimientos} clave={({ id_seguimiento }) => id_seguimiento} />
+        ) : <Vacio icono={ClipboardList} titulo="Sin avisos de seguimiento" />}
       </section>
 
       <div className="inicio-grid">
