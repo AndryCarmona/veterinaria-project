@@ -1,124 +1,62 @@
-// client/src/components/MascotaForm.js
-import React, { useState, useEffect } from 'react';
-import { createMascota, getClientes, getEspecies } from '../services/veterinariaService'; 
+import { useNavigate, useParams } from 'react-router-dom';
+import { PawPrint, Plus } from 'lucide-react';
+import { Accion, Campo, Encabezado, ErrorIntegrado, NoEncontrado, useFormulario, Vacio } from './Interfaz';
+import { useClinica } from '../services/ClinicaContext';
+import { createMascota, getClientes, getEspecies, getMascotas, updateMascota } from '../services/veterinariaService';
 
-function MascotaForm({ onMascotaAdded }) {
-    const [nombre, setNombre] = useState('');
-    const [sexo, setSexo] = useState('');
-    const [edad, setEdad] = useState('');
-    const [ruac, setRuac] = useState('');
-    const [peso, setPeso] = useState('');
-    const [cliente_id, setClienteId] = useState('');
-    const [especie_id, setEspecieId] = useState('');
+const inicial = { nombre: '', sexo: '', edad: '', ruac: '', peso: '', cliente_id: '', especie_id: '' };
 
-    // NUEVOS ESTADOS para los catálogos
-    const [clientes, setClientes] = useState([]);
-    const [especies, setEspecies] = useState([]);
-    const [loading, setLoading] = useState(true);
-
-    // ⭐ useEffect para cargar los catálogos al iniciar el componente
-    useEffect(() => {
-        async function loadCatalogs() {
-            try {
-                // Llama a las nuevas funciones de servicio
-                const [clientesData, especiesData] = await Promise.all([
-                    getClientes(),
-                    getEspecies()
-                ]);
-                
-                setClientes(clientesData);
-                setEspecies(especiesData);
-
-                // ⭐ Establecer valor inicial (opcional: el primer elemento o vacío)
-                if (clientesData.length > 0) setClienteId(clientesData[0].id_cliente);
-                if (especiesData.length > 0) setEspecieId(especiesData[0].id_especie);
-
-                setLoading(false);
-            } catch (error) {
-                console.error("Error al cargar los catálogos:", error);
-                setLoading(false);
-            }
-        }
-        loadCatalogs();
-    }, []);
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        // 1. Convertir a entero, asegurando que si está vacío, sea null (para opcionales)
-        const parsedClienteId = cliente_id ? parseInt(cliente_id, 10) : null;
-        const parsedEspecieId = especie_id ? parseInt(especie_id, 10) : null;
-
-        // 2. Convertir Peso a float/double, o null si está vacío
-        const parsedPeso = peso ? parseFloat(peso) : null;
-        
-        // Objeto con la data que espera tu API
-        const nuevaMascota = { 
-            nombre, 
-            sexo, 
-            edad: parseInt(edad, 10), 
-            ruac, 
-            peso: parsedPeso, 
-            cliente_id: parsedClienteId, 
-            especie_id: parsedEspecieId };
-
-        try {
-            await createMascota(nuevaMascota);
-            alert('Mascota agregada con éxito!');
-            
-            // Limpiar formulario y notificar al componente padre
-            setNombre('');
-            setSexo('');
-            setEdad('');
-            setRuac('');
-            setPeso('');
-            if (onMascotaAdded) {
-                onMascotaAdded(); // Función para recargar la lista de mascotas
-            }
-
-        } catch (error) {
-            alert('Error al guardar la mascota. Revise la consola.');
-        }
-    };
-
-    if (loading) {
-        return <h3>Cargando opciones de clientes y especies...</h3>;
-    }
-    
-    // Si no hay clientes o especies, el formulario no se puede usar.
-    if (clientes.length === 0) return <h3>No se puede registrar una mascota: No hay Clientes registrados.</h3>;
-    if (especies.length === 0) return <h3>No se puede registrar una mascota: No hay Especies registradas.</h3>;
-
-    return (
-        <form onSubmit={handleSubmit}>
-            <h3>Agregar Nueva Mascota</h3>
-            <input type="text" placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
-            <input type="text" placeholder="Sexo" value={sexo} onChange={(e) => setSexo(e.target.value)} required />
-            <input type="number" placeholder="Edad" value={edad} onChange={(e) => setEdad(e.target.value)} required />
-            <input type="text" placeholder="RUAC" value={ruac} onChange={(e) => setRuac(e.target.value)} required />
-            <input type="number" placeholder="Peso" value={peso} onChange={(e) => setPeso(e.target.value)} required />
-            {/* DROPDOWN PARA CLIENTE */}
-            <select value={cliente_id} onChange={(e) => setClienteId(e.target.value)} required>
-                <option value="">Seleccione un Cliente</option>
-                {clientes.map(cliente => (
-                    <option key={cliente.id_cliente} value={cliente.id_cliente}>
-                        {cliente.nombre}
-                    </option>
-                ))}
-            </select>
-            
-            {/* DROPDOWN PARA ESPECIE */}
-            <select value={especie_id} onChange={(e) => setEspecieId(e.target.value)} required>
-                <option value="">Seleccione una Especie</option>
-                {especies.map(especie => (
-                    <option key={especie.id_especie} value={especie.id_especie}>
-                        {especie.tipoEspecie}
-                    </option>
-                ))}
-            </select>
-            <button type="submit">Guardar Mascota</button>
-        </form>
-    );
+export default function MascotaForm() {
+  const { id } = useParams();
+  const { datos } = useClinica();
+  const mascota = getMascotas(datos).find(({ id_mascota }) => id_mascota === id);
+  return id && !mascota ? <NoEncontrado mascota /> : <Formulario key={id || 'alta'} mascota={mascota} />;
 }
 
-export default MascotaForm;
+function Formulario({ mascota }) {
+  const { datos, cambiar } = useClinica();
+  const navegar = useNavigate();
+  const clientes = getClientes(datos);
+  const volver = mascota ? `/mascotas/${mascota.id_mascota}` : '/mascotas';
+  const { campo, enviar, problema } = useFormulario(mascota || inicial, (valores) => {
+    const id = cambiar((actual) => mascota ? updateMascota(actual, mascota.id_mascota, valores) : createMascota(actual, valores),
+      mascota ? 'Cambios de la mascota guardados.' : 'Mascota registrada.');
+    navegar(`/mascotas/${id}`);
+  });
+
+  return (
+    <>
+      <Encabezado titulo={mascota ? 'Editar mascota' : 'Registrar mascota'} descripcion="Completa los datos de la ficha y selecciona a su propietario." volver={volver} etiquetaVolver={mascota ? 'Volver a la ficha' : 'Volver a mascotas'} />
+      <section className="superficie formulario-panel">
+        {clientes.length ? (
+          <form noValidate onSubmit={enviar} className="formulario">
+            <h2>Datos de la mascota</h2>
+            <ErrorIntegrado mensaje={problema} />
+            <div className="campos">
+              <Campo {...campo('nombre')} etiqueta="Nombre" required />
+              <Campo {...campo('especie_id')} etiqueta="Especie" required>
+                <option value="">Selecciona una especie</option>
+                {getEspecies().map(({ id_especie, tipoEspecie }) => <option key={id_especie} value={id_especie}>{tipoEspecie}</option>)}
+              </Campo>
+              <Campo {...campo('sexo')} etiqueta="Sexo" required>
+                <option value="">Selecciona el sexo</option>
+                <option>Hembra</option><option>Macho</option>
+              </Campo>
+              <Campo {...campo('edad')} etiqueta="Edad (años)" type="number" min="0" step="1" required />
+              <Campo {...campo('peso')} etiqueta="Peso (kg)" type="number" min="0" step="any" required />
+              <Campo {...campo('ruac')} etiqueta="RUAC (opcional)" />
+              <Campo {...campo('cliente_id')} etiqueta="Propietario" required>
+                <option value="">Selecciona un propietario</option>
+                {clientes.map(({ id_cliente, nombre }) => <option key={id_cliente} value={id_cliente}>{nombre}</option>)}
+              </Campo>
+            </div>
+            <div className="acciones-formulario">
+              <Accion to={volver} variante="secundaria">Cancelar</Accion>
+              <Accion type="submit">{mascota ? 'Guardar cambios' : 'Guardar mascota'}</Accion>
+            </div>
+          </form>
+        ) : <Vacio icono={PawPrint} titulo="Primero registra un propietario" descripcion="Cada ficha debe estar asociada a un cliente del directorio." accion={<Accion to="/clientes?accion=nuevo&volver=mascota" icono={Plus}>Nuevo cliente</Accion>} />}
+      </section>
+    </>
+  );
+}
