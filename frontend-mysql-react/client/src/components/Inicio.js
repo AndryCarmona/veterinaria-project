@@ -1,6 +1,6 @@
-import { ArrowDownRight, ArrowRight, CalendarDays, Clock3, PawPrint, Plus, UsersRound } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, CalendarDays, Clock3, PawPrint, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Accion, Encabezado, Estado, Vacio } from './Interfaz';
+import { Encabezado, Estado, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
 import { fechaLocal, fechaVisible, ordenarCitas } from '../services/veterinariaService';
 
@@ -20,7 +20,7 @@ export default function Inicio() {
 
   return (
     <>
-      <Encabezado titulo="Inicio" descripcion="Consulta la agenda y los registros de la clínica." accion={<Accion to="/citas?accion=agendar" icono={Plus}>Agendar cita</Accion>} />
+      <Encabezado titulo="Inicio" descripcion="Consulta la agenda y los registros de la clínica." />
       <section className="indicadores" aria-label="Indicadores de recepción">
         {indicadores.map(({ titulo, cantidad, icono: Icono, ruta, enlace, color }) => (
           <article key={titulo} className="superficie indicador">
@@ -57,7 +57,7 @@ export default function Inicio() {
                 );
               })}
             </ul>
-          ) : <Vacio icono={CalendarDays} titulo="No hay próximas citas" accion={<Accion to="/citas?accion=agendar" icono={Plus}>Agendar cita</Accion>} />}
+          ) : <Vacio icono={CalendarDays} titulo="No hay próximas citas" />}
         </section>
 
         <section className="superficie accesos">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, Plus } from 'lucide-react';
+import { CalendarDays, Check, Pencil, Plus, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Accion, Campo, Dialogo, Encabezado, ErrorIntegrado, Estado, Tabla, useFormulario, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
@@ -53,10 +53,10 @@ export default function Citas() {
       etiqueta: 'Acciones',
       mostrar: (cita) => (
         <div className="acciones-tabla">
-          <button className="enlace" type="button" onClick={() => actualizar({ editar: cita.id_cita })} aria-label={`Editar cita de ${cita.motivo}`}>Editar</button>
+          <Accion variante="editar" icono={Pencil} onClick={() => actualizar({ editar: cita.id_cita })} aria-label={`Editar cita de ${cita.motivo}`}>Editar</Accion>
           {cita.estado === 'Programada' && <>
-            <button className="enlace" type="button" onClick={() => actualizarEstado(cita, 'Atendida')} aria-label={`Marcar como atendida: ${cita.motivo}`}>Atender</button>
-            <button className="enlace peligro-texto" type="button" onClick={() => { setProblema(''); setConfirmar(cita); }} aria-label={`Cancelar cita de ${cita.motivo}`}>Cancelar</button>
+            <Accion variante="atender" icono={Check} onClick={() => actualizarEstado(cita, 'Atendida')} aria-label={`Marcar como atendida: ${cita.motivo}`}>Atender</Accion>
+            <Accion variante="cancelar" icono={X} onClick={() => { setProblema(''); setConfirmar(cita); }} aria-label={`Cancelar cita de ${cita.motivo}`}>Cancelar</Accion>
           </>}
         </div>
       ),
