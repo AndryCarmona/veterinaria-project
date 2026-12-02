@@ -115,22 +115,44 @@ export function Dialogo({ titulo, children, cerrar }) {
 export function useFormulario(inicial, guardar) {
   const [valores, setValores] = useState(inicial);
   const [errores, setErrores] = useState({});
+  const [rechazados, setRechazados] = useState({});
   const [problema, setProblema] = useState('');
 
-  function campo(nombre) {
+  function campo(nombre, { impedir, validar } = {}) {
+    const onPaste = impedir && ((evento) => {
+      const error = impedir(evento.clipboardData.getData('text'));
+      if (error) {
+        evento.preventDefault();
+        setRechazados((anteriores) => ({ ...anteriores, [nombre]: error }));
+      }
+    });
+
     return {
       nombre,
       value: valores[nombre],
-      error: errores[nombre],
+      error: rechazados[nombre] || errores[nombre],
+      onPaste,
       onChange: (evento) => {
-        setValores({ ...valores, [nombre]: evento.target.value });
-        setErrores({ ...errores, [nombre]: undefined });
+        const valor = evento.target.value;
+        const error = impedir?.(valor);
+        if (impedir) setRechazados((anteriores) => ({ ...anteriores, [nombre]: error }));
+        if (error) return;
+        setValores((anteriores) => ({ ...anteriores, [nombre]: valor }));
+        setErrores((anteriores) => ({ ...anteriores, [nombre]: validar?.(valor) }));
       },
     };
   }
 
   function enviar(evento) {
     evento.preventDefault();
+    const enfocarPrimerError = (campos) => Array.from(evento.currentTarget.elements)
+      .find((elemento) => campos[elemento.name])?.focus();
+
+    if (Object.values(rechazados).some(Boolean)) {
+      enfocarPrimerError(rechazados);
+      return;
+    }
+
     setProblema('');
     setErrores({});
     try {
@@ -138,7 +160,7 @@ export function useFormulario(inicial, guardar) {
     } catch (error) {
       if (error.campos) {
         setErrores(error.campos);
-        evento.currentTarget.elements.namedItem(Object.keys(error.campos)[0])?.focus();
+        enfocarPrimerError(error.campos);
       }
       setProblema(error.message);
     }

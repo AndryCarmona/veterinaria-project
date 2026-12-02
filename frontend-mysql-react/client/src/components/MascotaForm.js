@@ -2,7 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { PawPrint, Plus } from 'lucide-react';
 import { Accion, Campo, Encabezado, ErrorIntegrado, NoEncontrado, useFormulario, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
-import { createMascota, getClientes, getEspecies, getMascotas, updateMascota } from '../services/veterinariaService';
+import { createMascota, errorNumerosNombre, errorPeso, getClientes, getEspecies, getMascotas, updateMascota } from '../services/veterinariaService';
 
 const inicial = { nombre: '', sexo: '', edad: '', ruac: '', peso: '', cliente_id: '', especie_id: '' };
 
@@ -33,7 +33,7 @@ function Formulario({ mascota }) {
             <h2>Datos de la mascota</h2>
             <ErrorIntegrado mensaje={problema} />
             <div className="campos">
-              <Campo {...campo('nombre')} etiqueta="Nombre" required />
+              <Campo {...campo('nombre', { impedir: errorNumerosNombre })} etiqueta="Nombre" required />
               <Campo {...campo('especie_id')} etiqueta="Especie" required>
                 <option value="">Selecciona una especie</option>
                 {getEspecies().map(({ id_especie, tipoEspecie }) => <option key={id_especie} value={id_especie}>{tipoEspecie}</option>)}
@@ -43,7 +43,7 @@ function Formulario({ mascota }) {
                 <option>Hembra</option><option>Macho</option>
               </Campo>
               <Campo {...campo('edad')} etiqueta="Edad (años)" type="number" min="0" step="1" required />
-              <Campo {...campo('peso')} etiqueta="Peso (kg)" type="number" min="0" step="any" required />
+              <Campo {...campo('peso', { validar: errorPeso })} etiqueta="Peso (kg)" type="number" min="0" step="any" required />
               <Campo {...campo('ruac')} etiqueta="RUAC (opcional)" />
               <Campo {...campo('cliente_id')} etiqueta="Propietario" required>
                 <option value="">Selecciona un propietario</option>
