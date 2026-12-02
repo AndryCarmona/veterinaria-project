@@ -95,6 +95,19 @@ function validar(campos) {
   if (Object.keys(campos).length) throw new ErroresDeCampos(campos);
 }
 
+export function errorNumerosNombre(nombre) {
+  if (/\p{N}/u.test(nombre)) return 'El nombre no puede contener números';
+}
+
+function errorNombre(nombre) {
+  return errorNumerosNombre(nombre) || (!/\p{L}/u.test(nombre) && 'Escribe un nombre que contenga letras.');
+}
+
+export function errorPeso(valor) {
+  const peso = Number(valor);
+  if (!Number.isFinite(peso) || peso <= 0) return 'Ingresa un peso mayor a 0 kg';
+}
+
 function guardarRegistro(datos, coleccion, campoId, valores, id) {
   if (id && !datos[coleccion].some((registro) => registro[campoId] === id)) {
     throw new Error('Este registro ya no está disponible. Vuelve al listado e inténtalo de nuevo.');
@@ -114,10 +127,12 @@ function guardarMascota(datos, valores, id) {
   const edad = Number(valores.edad);
   const peso = Number(valores.peso);
   const errores = {};
-  if (!nombre) errores.nombre = 'Escribe el nombre de la mascota.';
+  const nombreInvalido = errorNombre(nombre);
+  if (nombreInvalido) errores.nombre = nombreInvalido;
   if (!valores.sexo) errores.sexo = 'Selecciona el sexo.';
   if (valores.edad === '' || !Number.isSafeInteger(edad) || edad < 0) errores.edad = 'Ingresa un número entero de 0 o más.';
-  if (valores.peso === '' || !Number.isFinite(peso) || peso <= 0) errores.peso = 'Ingresa un peso mayor a 0 kg.';
+  const pesoInvalido = errorPeso(peso);
+  if (pesoInvalido) errores.peso = pesoInvalido;
   if (!especies.some((especie) => especie.id_especie === valores.especie_id)) errores.especie_id = 'Selecciona una especie.';
   if (!datos.clientes.some((cliente) => cliente.id_cliente === valores.cliente_id)) errores.cliente_id = 'Selecciona un propietario.';
   if (ruac && datos.mascotas.some((mascota) => mascota.id_mascota !== id && mascota.ruac.toLowerCase() === ruac.toLowerCase())) {
@@ -142,7 +157,8 @@ export function guardarCliente(datos, valores, id) {
   const telefono = valores.telefono.trim();
   const correo = valores.correo.trim();
   const errores = {};
-  if (!nombre) errores.nombre = 'Escribe el nombre del cliente.';
+  const nombreInvalido = errorNombre(nombre);
+  if (nombreInvalido) errores.nombre = nombreInvalido;
   if (!telefono) errores.telefono = 'Escribe un teléfono de contacto.';
   if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) errores.correo = 'Ingresa un correo válido.';
   validar(errores);
@@ -152,13 +168,19 @@ export function guardarCliente(datos, valores, id) {
 export function guardarCita(datos, valores, id) {
   const { mascota_id, fecha, hora } = valores;
   const motivo = valores.motivo.trim();
+  const estado = id ? datos.citas.find((cita) => cita.id_cita === id)?.estado : 'Programada';
   const errores = {};
   if (!datos.mascotas.some((mascota) => mascota.id_mascota === mascota_id)) errores.mascota_id = 'Selecciona una mascota.';
   if (!fecha) errores.fecha = 'Selecciona una fecha.';
   if (!hora) errores.hora = 'Selecciona una hora.';
+  if (fecha && hora && estado === 'Programada' && datos.citas.some((cita) =>
+    cita.id_cita !== id && cita.estado === 'Programada'
+    && cita.mascota_id === mascota_id && cita.fecha === fecha && cita.hora === hora
+  )) {
+    errores.hora = 'Esta mascota ya tiene una cita programada en esa fecha y hora';
+  }
   if (!motivo) errores.motivo = 'Escribe el motivo de la cita.';
   validar(errores);
-  const estado = id ? datos.citas.find((cita) => cita.id_cita === id)?.estado : 'Programada';
   return guardarRegistro(datos, 'citas', 'id_cita', { mascota_id, fecha, hora, motivo, estado }, id);
 }
 

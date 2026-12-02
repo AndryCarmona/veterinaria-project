@@ -2,7 +2,7 @@ import { Pencil, Plus, UsersRound } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Accion, Busqueda, Campo, Dialogo, Encabezado, ErrorIntegrado, Tabla, useFormulario, Vacio } from './Interfaz';
 import { useClinica } from '../services/ClinicaContext';
-import { coincideBusqueda, guardarCliente } from '../services/veterinariaService';
+import { coincideBusqueda, errorNumerosNombre, guardarCliente } from '../services/veterinariaService';
 
 const inicial = { nombre: '', telefono: '', correo: '' };
 
@@ -74,7 +74,7 @@ function FormularioCliente({ cliente, cerrar, volver }) {
     <Dialogo titulo={cliente ? 'Editar cliente' : 'Nuevo cliente'} cerrar={cerrar}>
       <form onSubmit={enviar} noValidate className="formulario-modal">
         <ErrorIntegrado mensaje={problema} />
-        <Campo {...campo('nombre')} etiqueta="Nombre" autoComplete="name" required />
+        <Campo {...campo('nombre', { impedir: errorNumerosNombre })} etiqueta="Nombre" autoComplete="name" required />
         <Campo {...campo('telefono')} etiqueta="Teléfono" type="tel" autoComplete="tel" required />
         <Campo {...campo('correo')} etiqueta="Correo (opcional)" type="email" autoComplete="email" />
         <div className="acciones-formulario">
